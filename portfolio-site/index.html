@@ -838,7 +838,7 @@ body.edit #edb { display: block; }
       <h2 id="contact-h">Got an idea? <span class="serif">Let’s tell the story.</span></h2>
       <p class="contact-lede">Share the brief below, or email me directly. Tell me what you have (footage, script or just an idea) and where it will be posted.</p>
       <div class="contact-actions">
-        <a class="cta" id="mag" href="mailto:editorsandy978@gmail.com?subject=Video%20editing%20project">Email me directly</a>
+        <a class="cta" id="mag" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=editorsandy978@gmail.com&amp;su=Video%20editing%20project" target="_blank" rel="noopener">Email me directly</a>
         <span class="alt">or use the form</span>
       </div>
       <form id="enquiry" class="fm" name="enquiry" novalidate>
@@ -1394,7 +1394,7 @@ ed.addEventListener("keydown", function (e) { if (e.key === "Escape") closeEd();
    7. Contact form: inline validation and honest status messages
    --------------------------------------------------------------------- */
 var FORM_API = "/api/contact";             /* Vercel function (api/contact.js): emails CONTACT and logs to the Google Sheet */
-var CONTACT = "editorsandy978@gmail.com";   /* used by "Email me directly" and the mailto fallback */
+var CONTACT = "editorsandy978@gmail.com";   /* used by "Email me directly" and the Gmail fallback */
 var fm = $("enquiry"), fs = $("fs"), touched = {};
 var FIELDS = {
   name: { el: $("q-name"), err: $("e-name"), check: function (v) { return v.length < 2 ? "Please enter your name or company." : ""; } },
@@ -1421,9 +1421,10 @@ function payload() {
   d.page = location.href;
   return d;
 }
-function mailtoHref(d) {
-  var body = "Name / company: " + d.company + "\nEmail: " + (d.email || "-") + "\nPhone: " + (d.phone || "-") + "\nCountry: " + d.country + "\nBudget: " + (d.budget || "-") + "\n\nProject:\n" + d.requirement;
-  return "mailto:" + CONTACT + "?subject=" + encodeURIComponent("New enquiry from " + d.company) + "&body=" + encodeURIComponent(body);
+/* Gmail compose window with the enquiry filled in (opens Gmail, not the computer's default mail app) */
+function gmailHref(d) {
+  var body = "Name / company: " + d.company + "\nPhone / WhatsApp: " + (d.phone || "-") + "\nEmail: " + (d.email || "-") + "\nCountry: " + d.country + "\nBudget: " + (d.budget || "-") + "\n\nProject:\n" + String(d.requirement || "").slice(0, 1800);
+  return "https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(CONTACT) + "&su=" + encodeURIComponent("New enquiry from " + d.company) + "&body=" + encodeURIComponent(body);
 }
 function status(kind, lines, actions) {
   fs.className = "w" + (kind ? " " + kind : "");
@@ -1436,9 +1437,11 @@ function status(kind, lines, actions) {
   }
 }
 function emailFallback(d) {
-  return { label: "Send by email instead", run: function () {
-    status("", ["Your email app should open with the details filled in. Nothing is sent until you press Send there."]);
-    location.href = mailtoHref(d);
+  return { label: "Send with Gmail instead", run: function () {
+    var w = window.open(gmailHref(d), "_blank");
+    status("", ["Gmail opens in a new tab with your details filled in. Nothing is sent until you press Send there."]);
+    if (w) { try { w.opener = null; } catch (e) {} }
+    else location.href = gmailHref(d);   /* pop-up blocked: open Gmail in this tab */
   } };
 }
 function sendApi(d) {
@@ -1479,7 +1482,7 @@ fm.addEventListener("submit", function (e) {
   }).catch(function (err) {
     if (err && err.setup) {
       console.warn("[contact form] Not set up: add RESEND_API_KEY and/or SHEET_WEBHOOK_URL in Vercel (see the launch guide).");
-      status("bad", ["Sorry, the form isn’t connected yet, so your message was not delivered.", "Your details are still in the form. You can send them by email instead."], [emailFallback(d)]);
+      status("bad", ["Sorry, the form isn’t connected yet, so your message was not delivered.", "Your details are still in the form. You can send them with Gmail instead."], [emailFallback(d)]);
     } else {
       status("bad", [err && err.rejected ? "Your enquiry couldn’t be saved or emailed, so it was not delivered." : (err && err.name === "AbortError" ? "Sending took too long, so it was stopped. Nothing was delivered." : "Your enquiry could not be sent (connection problem). Nothing was delivered."), "Your details are still in the form."],
         [{ label: "Try again", run: function () { fm.requestSubmit ? fm.requestSubmit() : fm.dispatchEvent(new Event("submit", { cancelable: true })); } }, emailFallback(d)]);
