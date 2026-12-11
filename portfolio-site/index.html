@@ -854,23 +854,22 @@ body.edit #edb { display: block; }
           <input id="q-country" name="country" required autocomplete="country-name" autocapitalize="words" enterkeyhint="next" aria-describedby="e-country">
           <p class="err" id="e-country"></p>
         </div>
-        <fieldset class="grp w" aria-describedby="h-reach e-reach">
-          <legend>How can I reach you? *</legend>
-          <p class="hint" id="h-reach">Give an email, a phone number, or both.</p>
+        <fieldset class="grp w" aria-describedby="h-reach">
+          <legend>How can I reach you?</legend>
+          <p class="hint" id="h-reach">A phone or WhatsApp number is required. Email is optional.</p>
+          <div class="f">
+            <label for="q-phone">Phone or WhatsApp (with country code) *</label>
+            <input id="q-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required enterkeyhint="next" placeholder="+91 98765 43210" aria-describedby="e-phone">
+            <p class="err" id="e-phone"></p>
+          </div>
           <div class="f">
             <label for="q-email">Email</label>
             <input id="q-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="next" placeholder="you@company.com" aria-describedby="e-email">
             <p class="err" id="e-email"></p>
           </div>
-          <div class="f">
-            <label for="q-phone">Phone or WhatsApp (with country code)</label>
-            <input id="q-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" enterkeyhint="next" placeholder="+91 98765 43210" aria-describedby="e-phone">
-            <p class="err" id="e-phone"></p>
-          </div>
-          <p class="err" id="e-reach"></p>
         </fieldset>
         <div class="f w">
-          <label for="q-req">What do you need edited? *</label>
+          <label for="q-req">What are you working on? *</label>
           <textarea id="q-req" name="requirement" required autocapitalize="sentences" enterkeyhint="enter" placeholder="Type of video, length, where it will be posted, deadline" aria-describedby="h-req e-req"></textarea>
           <p class="hint" id="h-req">A few lines is enough. Links to footage or references help.</p>
           <p class="err" id="e-req"></p>
@@ -1394,32 +1393,25 @@ ed.addEventListener("keydown", function (e) { if (e.key === "Escape") closeEd();
 /* ---------------------------------------------------------------------
    7. Contact form: inline validation and honest status messages
    --------------------------------------------------------------------- */
-var SHEET_URL = "";                         /* optional Apps Script endpoint; empty = not used */
-var FORM_API = "/api/contact";             /* Vercel function (api/contact.js) that emails CONTACT */
+var FORM_API = "/api/contact";             /* Vercel function (api/contact.js): emails CONTACT and logs to the Google Sheet */
 var CONTACT = "editorsandy978@gmail.com";   /* used by "Email me directly" and the mailto fallback */
 var fm = $("enquiry"), fs = $("fs"), touched = {};
 var FIELDS = {
   name: { el: $("q-name"), err: $("e-name"), check: function (v) { return v.length < 2 ? "Please enter your name or company." : ""; } },
   country: { el: $("q-country"), err: $("e-country"), check: function (v) { return v ? "" : "Please enter your country."; } },
   email: { el: $("q-email"), err: $("e-email"), check: function (v) { return v && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) ? "That email doesn’t look complete, for example name@company.com." : ""; } },
-  phone: { el: $("q-phone"), err: $("e-phone"), check: function (v) { return v && (v.replace(/\D/g, "").length < 7 || /[^\d\s()+.\-]/.test(v)) ? "Use digits, spaces and an optional +, for example +91 98765 43210." : ""; } },
+  phone: { el: $("q-phone"), err: $("e-phone"), check: function (v) { return !v ? "Please enter your phone or WhatsApp number, with country code." : (v.replace(/\D/g, "").length < 7 || /[^\d\s()+.\-]/.test(v)) ? "Use digits, spaces and an optional +, for example +91 98765 43210." : ""; } },
   req: { el: $("q-req"), err: $("e-req"), check: function (v) { return v.length < 10 ? "Please describe the project in a sentence or two." : ""; } }
 };
 function setErr(f, text) {
   f.err.textContent = text;
   if (text) f.el.setAttribute("aria-invalid", "true"); else f.el.removeAttribute("aria-invalid");
 }
-function checkReach() {
-  var none = !FIELDS.email.el.value.trim() && !FIELDS.phone.el.value.trim();
-  $("e-reach").textContent = none ? "Add an email or a phone number so I can reply." : "";
-  [FIELDS.email.el, FIELDS.phone.el].forEach(function (el) { if (none) el.setAttribute("aria-invalid", "true"); else if (!el.closest(".f").querySelector(".err").textContent) el.removeAttribute("aria-invalid"); });
-  return !none;
-}
 function validate(key) { var f = FIELDS[key], msgText = f.check(f.el.value.trim()); setErr(f, msgText); return !msgText; }
 Object.keys(FIELDS).forEach(function (key) {
   var f = FIELDS[key];
-  f.el.addEventListener("blur", function () { if (f.el.value.trim() || touched[key]) { touched[key] = true; validate(key); if (key === "email" || key === "phone") { if (touched.email && touched.phone) checkReach(); } } });
-  f.el.addEventListener("input", function () { if (f.err.textContent) validate(key); if ($("e-reach").textContent && (key === "email" || key === "phone")) checkReach(); });
+  f.el.addEventListener("blur", function () { if (f.el.value.trim() || touched[key]) { touched[key] = true; validate(key); } });
+  f.el.addEventListener("input", function () { if (f.err.textContent) validate(key); });
 });
 function payload() {
   var d = {};
@@ -1459,7 +1451,7 @@ function sendApi(d) {
         clearTimeout(timer);
         if (r.ok && j.ok) return "confirmed";
         var e = new Error(j.error || "HTTP " + r.status);
-        e.rejected = r.status !== 504;     /* the server answered, but no email went out */
+        e.rejected = r.status !== 504;     /* the server answered, but nothing was emailed or logged */
         e.setup = j.code === "not_configured";
         throw e;
       });
@@ -1471,7 +1463,6 @@ fm.addEventListener("submit", function (e) {
   if (d._honey) return; /* bot */
   Object.keys(FIELDS).forEach(function (k) { touched[k] = true; });
   var ok = ["name", "country", "email", "phone", "req"].map(validate).every(Boolean);
-  ok = checkReach() && ok;
   if (!ok) {
     var first = fm.querySelector('[aria-invalid="true"]');
     var n = fm.querySelectorAll('[aria-invalid="true"]').length;
@@ -1482,19 +1473,15 @@ fm.addEventListener("submit", function (e) {
   var btn = fm.querySelector("button[type=submit]");
   btn.disabled = true; btn.textContent = "Sending…";
   status("", ["Sending your details…"]);
-  var job = SHEET_URL
-    ? fetch(SHEET_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(d) }).then(function () { return "unconfirmed"; })
-    : sendApi(d);
-  job.then(function (result) {
+  sendApi(d).then(function () {
     fm.reset(); touched = {};
-    if (result === "confirmed") status("ok", ["Thanks, your enquiry was submitted.", "Sandeep will reply to the email or phone number you gave."]);
-    else status("ok", ["Your details were sent, but this page can’t confirm they arrived.", "If you don’t hear back, email <a href=\"mailto:" + CONTACT + "\"><u>" + CONTACT + "</u></a>."]);
+    status("ok", ["Thanks, your enquiry was submitted.", "Sandeep will reply on the phone or email you gave."]);
   }).catch(function (err) {
     if (err && err.setup) {
-      console.warn("[contact form] Email sending is not set up: add RESEND_API_KEY in Vercel (see the launch guide).");
+      console.warn("[contact form] Not set up: add RESEND_API_KEY and/or SHEET_WEBHOOK_URL in Vercel (see the launch guide).");
       status("bad", ["Sorry, the form isn’t connected yet, so your message was not delivered.", "Your details are still in the form. You can send them by email instead."], [emailFallback(d)]);
     } else {
-      status("bad", [err && err.rejected ? "The email service didn’t accept your enquiry, so it was not delivered." : (err && err.name === "AbortError" ? "Sending took too long, so it was stopped. Nothing was delivered." : "Your enquiry could not be sent (connection problem). Nothing was delivered."), "Your details are still in the form."],
+      status("bad", [err && err.rejected ? "Your enquiry couldn’t be saved or emailed, so it was not delivered." : (err && err.name === "AbortError" ? "Sending took too long, so it was stopped. Nothing was delivered." : "Your enquiry could not be sent (connection problem). Nothing was delivered."), "Your details are still in the form."],
         [{ label: "Try again", run: function () { fm.requestSubmit ? fm.requestSubmit() : fm.dispatchEvent(new Event("submit", { cancelable: true })); } }, emailFallback(d)]);
     }
   }).then(function () { btn.disabled = false; btn.textContent = "Send project details"; });
