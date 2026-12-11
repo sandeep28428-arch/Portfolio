@@ -1426,9 +1426,18 @@ function payload() {
   return d;
 }
 /* Gmail compose window with the enquiry filled in (opens Gmail, not the computer's default mail app) */
+/* Phones and tablets: a mailto: link opens the phone's email app (the Gmail
+   app on Android; the chosen default mail app on iPhone). The Gmail website
+   link only opens mobile Gmail's inbox there, not a new email.
+   Computers: the Gmail website, so Outlook or another desktop app doesn't open. */
+var MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+function composeHref(subject, body) {
+  if (MOBILE) return "mailto:" + CONTACT + "?subject=" + encodeURIComponent(subject) + (body ? "&body=" + encodeURIComponent(body) : "");
+  return "https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(CONTACT) + "&su=" + encodeURIComponent(subject) + (body ? "&body=" + encodeURIComponent(body) : "");
+}
 function gmailHref(d) {
   var body = "Name / company: " + d.company + "\nPhone / WhatsApp: " + (d.phone || "-") + "\nEmail: " + (d.email || "-") + "\nCountry: " + d.country + "\nBudget: " + (d.budget || "-") + "\n\nProject:\n" + String(d.requirement || "").slice(0, 1800);
-  return "https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(CONTACT) + "&su=" + encodeURIComponent("New enquiry from " + d.company) + "&body=" + encodeURIComponent(body);
+  return composeHref("New enquiry from " + d.company, body);
 }
 function escHtml(v) { return String(v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 function status(kind, lines, actions) {
@@ -1442,7 +1451,12 @@ function status(kind, lines, actions) {
   }
 }
 function emailFallback(d) {
-  return { label: "Send with Gmail instead", run: function () {
+  return { label: MOBILE ? "Send by email instead" : "Send with Gmail instead", run: function () {
+    if (MOBILE) {
+      status("", ["Your email app opens with your details filled in. Nothing is sent until you tap Send there."]);
+      location.href = gmailHref(d);
+      return;
+    }
     var w = window.open(gmailHref(d), "_blank");
     status("", ["Gmail opens in a new tab with your details filled in. Nothing is sent until you press Send there."]);
     if (w) { try { w.opener = null; } catch (e) {} }
@@ -1492,7 +1506,7 @@ fm.addEventListener("submit", function (e) {
   }).catch(function (err) {
     if (err && err.setup) {
       console.warn("[contact form] Not set up: add RESEND_API_KEY and/or SHEET_WEBHOOK_URL in Vercel (see the launch guide).");
-      status("bad", ["Sorry, the form isn’t connected yet, so your message was not delivered.", "Your details are still in the form. You can send them with Gmail instead."], [emailFallback(d)]);
+      status("bad", ["Sorry, the form isn’t connected yet, so your message was not delivered.", "Your details are still in the form. You can send them " + (MOBILE ? "by email" : "with Gmail") + " instead."], [emailFallback(d)]);
     } else {
       status("bad", [err && err.rejected ? "Your enquiry couldn’t be saved or emailed, so it was not delivered." : (err && err.name === "AbortError" ? "Sending took too long, so it was stopped. Nothing was delivered." : "Your enquiry could not be sent because of a connection problem. Nothing was delivered."), "Your details are still in the form."],
         [{ label: "Try again", run: function () { fm.requestSubmit ? fm.requestSubmit() : fm.dispatchEvent(new Event("submit", { cancelable: true })); } }, emailFallback(d)]);
@@ -1840,6 +1854,8 @@ function progress() { var max = document.documentElement.scrollHeight - innerHei
 addEventListener("scroll", progress, { passive: true }); progress();
 
 var mag = $("mag");
+/* "Email me directly": on phones, open the email app instead of Gmail's website. */
+if (MOBILE) { mag.href = composeHref("Video editing project"); mag.removeAttribute("target"); mag.removeAttribute("rel"); }
 if (!REDUCED && FINE) {
   mag.addEventListener("pointermove", function (e) { var r = mag.getBoundingClientRect(); mag.style.transform = "translate(" + .3 * (e.clientX - r.left - r.width / 2) + "px," + .4 * (e.clientY - r.top - r.height / 2) + "px)"; });
   mag.addEventListener("pointerleave", function () { mag.style.transform = ""; });
