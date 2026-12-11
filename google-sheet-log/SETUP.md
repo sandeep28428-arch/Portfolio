@@ -6,9 +6,7 @@ Gmail, Outlook and others.
 
 **When someone fills in the website form**
 1. A new row is added to your Google Sheet (**Enquiries** tab).
-2. You get an alert email with the client's details, plus a green
-   **Send WhatsApp welcome** button. One tap opens WhatsApp with the welcome
-   message already typed in for that client; you just press Send.
+2. You get an alert email with the client's details.
 3. The client gets a welcome email (if they gave an email address).
 
 **When someone emails you directly**
@@ -50,7 +48,7 @@ mail that arrived before you ran `setup`.
    **Review permissions → your account → Advanced → Go to … (unsafe) → Allow**.
    The log at the bottom says *"Ready. Inbox check every 5 minutes."*
 5. Optional: choose **testEmail** and press **▶ Run**. You receive a sample
-   alert (with the WhatsApp button) and a sample welcome email.
+   alert and a sample welcome email.
 6. Publish the new version **without changing the link**:
    **Deploy → Manage deployments → ✏️ Edit → Version: New version → Deploy**.
    Don't use "New deployment", which would create a new link.
@@ -88,7 +86,8 @@ Keep the Web app URL private. It lives only in Vercel.
 | `WELCOME_FORM_CLIENTS` | `true`: welcome email to people who use the form |
 | `WELCOME_EMAIL_SENDERS` | `true`: welcome reply to new people who email you directly |
 | `WELCOME_SUBJECT`, `WELCOME_LINES`, `WELCOME_NOTE` | the wording of the welcome email |
-| `WHATSAPP_WELCOME` | the message typed in by the WhatsApp button |
+| `SHOW_WHATSAPP_AND_CALL_BUTTONS` | `false` (default) keeps your number private; see "Your phone number" below |
+| `WHATSAPP_WELCOME` | the message typed in by the WhatsApp button, if it is switched on |
 | `WELCOMES_PER_DAY` | safety limit (default 40), so nobody can use your form to spam people |
 | `ONE_WELCOME_PER_HOURS` | the same person gets at most one welcome in this time (default 24) |
 
@@ -110,13 +109,24 @@ Free Gmail accounts can send about 100 emails a day through scripts.
   trusted. Keep emails short and plain, with few links and no large
   attachments, and ask regular clients to add you to their contacts.
 
-## WhatsApp
+## Your phone number stays private
 
-The **Send WhatsApp welcome** button uses your normal WhatsApp: it is free
-and needs one tap from you. If the client typed their number without a
-country code, the alert warns you to check the number first.
+Your phone number is not on the website, in the welcome email, in the
+sheet the website reads, or anywhere in this repository. Clients only ever
+see your email address.
 
-Sending WhatsApp messages fully automatically (no tap) is only allowed
-through Meta's WhatsApp Business API. That needs a Meta Business account, a
-separate phone number, a message template approved by Meta, and a small
-charge per message.
+Keep in mind: **messaging or calling a client from your own phone shows
+them your number** (WhatsApp shows the sender's number, and calls show
+caller ID). That's why the alert email has no WhatsApp or Call buttons. To
+stay private, reply to clients by email.
+
+If you later want to contact clients by WhatsApp without revealing your
+personal number:
+- Get a separate business number (for example a second SIM) and use it
+  with the **WhatsApp Business** app. Then set
+  `SHOW_WHATSAPP_AND_CALL_BUTTONS = true` to get a one-tap **Send WhatsApp
+  welcome** button in each alert (it opens WhatsApp with the welcome
+  message typed in).
+- Or use Meta's WhatsApp Business API for fully automatic messages from a
+  business number. That needs a Meta Business account, a message template
+  approved by Meta, and a small charge per message.

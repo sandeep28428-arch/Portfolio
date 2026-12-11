@@ -5,8 +5,8 @@
  *   1. adds a row to this Google Sheet ("Enquiries" tab),
  *   2. emails the enquiry to you,
  *   3. sends the client a welcome email (if they gave an email address),
- *   4. puts a "Send WhatsApp welcome" button in your alert email: one tap
- *      opens WhatsApp with the welcome message typed in for that client.
+ *   4. optional, off by default to keep your number private: a "Send
+ *      WhatsApp welcome" button in your alert email (see the PRIVACY setting).
  *
  * Client emails you directly:
  *   every 5 minutes the script checks your inbox for new conversations
@@ -36,8 +36,16 @@ var WELCOME_LINES = [
   "We have received your enquiry, and we will get back to you within 24 hours.",
   "If you would like to share anything else in the meantime, such as references, footage links or your deadline, simply reply to this email."
 ];
-// The WhatsApp welcome. Your enquiry alert email has a "Send WhatsApp welcome"
-// button that opens WhatsApp with this message typed in; you just press Send.
+// PRIVACY: your phone number is never shown on the website or in any email.
+// Messaging or calling a client from your phone shows them your number, so
+// the WhatsApp / Call buttons in your alert email are OFF. Turn this on only
+// with a separate business number on your phone (for example a second SIM
+// with WhatsApp Business) that you are happy for clients to see.
+var SHOW_WHATSAPP_AND_CALL_BUTTONS = false;
+
+// The WhatsApp welcome, used only when the setting above is true: the alert
+// email then has a "Send WhatsApp welcome" button that opens WhatsApp with
+// this message typed in.
 var WHATSAPP_WELCOME = "Hello {name}, thank you for your interest in our services and for submitting your enquiry on our website. " +
   "We have received your details, and we will get back to you within 24 hours. " +
   "Warm regards, " + MY_NAME + ", " + MY_TITLE;
@@ -215,7 +223,8 @@ function emailMe_(d, row) {
   var clean = cleanName_(d.company);
   var waText = WHATSAPP_WELCOME.replace("{name}", clean || "there");
   var waLink = "https://wa.me/" + digits + "?text=" + encodeURIComponent(waText);
-  var waButton = digits.length >= 7
+  var buttons = SHOW_WHATSAPP_AND_CALL_BUTTONS && digits.length >= 7;
+  var waButton = buttons
     ? '<p style="margin:16px 0 4px"><a href="' + waLink + '" style="display:inline-block;background:#25d366;color:#fff;' +
       'text-decoration:none;font-weight:bold;padding:11px 18px;border-radius:999px">Send WhatsApp welcome</a></p>' +
       '<p style="margin:0;color:#5d6075;font-size:13px">Opens WhatsApp with the welcome message typed in. Just press Send.' +
@@ -223,7 +232,7 @@ function emailMe_(d, row) {
     : "";
   var rows = [
     ["Name / company", esc_(d.company)],
-    ["Phone / WhatsApp", esc_(d.phone) + (digits.length >= 7
+    ["Phone / WhatsApp", esc_(d.phone) + (buttons
       ? ' &nbsp;<a href="https://wa.me/' + digits + '">Chat</a> · <a href="tel:+' + digits + '">Call</a>' : "")],
     ["Email", d.email ? '<a href="mailto:' + esc_(d.email) + '">' + esc_(d.email) + "</a>" : "-"],
     ["Country", esc_(d.country) || "-"],
@@ -246,7 +255,7 @@ function emailMe_(d, row) {
     "New project enquiry\n\n" +
     "Name / company: " + d.company + "\nPhone / WhatsApp: " + d.phone + "\nEmail: " + (d.email || "-") +
     "\nCountry: " + (d.country || "-") + "\nBudget: " + (d.budget || "-") + "\n\nProject:\n" + d.requirement +
-    (digits.length >= 7 ? "\n\nSend WhatsApp welcome: " + waLink : "");
+    (buttons ? "\n\nSend WhatsApp welcome: " + waLink : "");
   var opts = { htmlBody: html, name: "Portfolio enquiry" };
   if (validEmail_(d.email)) opts.replyTo = d.email;
   GmailApp.sendEmail(MY_EMAIL, "New project enquiry: " + oneLine_(d.company).slice(0, 80), text, opts);
