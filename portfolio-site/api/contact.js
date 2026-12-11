@@ -4,6 +4,8 @@
 //      Vercel env var: RESEND_API_KEY
 //   2. A new row in a Google Sheet, through a small Apps Script web app
 //      (see google-sheet-log/ in the repo). Vercel env var: SHEET_WEBHOOK_URL
+//      That script also emails you and the client from your own Gmail,
+//      so with it connected, Resend is optional.
 // Either one alone is enough. The browser shows "submitted" only when at
 // least one of them confirmed it received the enquiry.
 // Optional: CONTACT_TO (default below) and CONTACT_FROM (needs a domain
@@ -40,8 +42,9 @@ async function post(name, url, headers, body, accept) {
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   // GET shows only whether each channel is connected (yes/no). No keys or URLs.
+  // "sheet" = Google Sheet script, which also sends the Gmail emails.
   if (req.method === "GET") {
-    return res.status(200).json({ email: !!process.env.RESEND_API_KEY, sheet: !!process.env.SHEET_WEBHOOK_URL });
+    return res.status(200).json({ sheet: !!process.env.SHEET_WEBHOOK_URL, resend: !!process.env.RESEND_API_KEY });
   }
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
