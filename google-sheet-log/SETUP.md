@@ -1,97 +1,122 @@
-# Google Sheet + Gmail enquiries: setup
+# Enquiries through your Gmail: setup
 
-For every enquiry sent from the website's contact form, the script in
-[`Code.gs`](Code.gs):
+Everything runs from your own Google account (**editorsandy978@gmail.com**),
+so every email really comes from your Gmail address and is trusted by
+Gmail, Outlook and others.
 
-1. adds a row to a Google Sheet owned by **editorsandy978@gmail.com**,
-2. emails the enquiry to you, from your own Gmail to your own inbox,
-3. emails the client a short "I've received your enquiry" note, also from
-   your Gmail (only if they gave an email address).
+**When someone fills in the website form**
+1. A new row is added to your Google Sheet (**Enquiries** tab).
+2. You get an alert email with the client's details, plus a green
+   **Send WhatsApp welcome** button. One tap opens WhatsApp with the welcome
+   message already typed in for that client; you just press Send.
+3. The client gets a welcome email (if they gave an email address).
 
-Because Gmail itself sends these emails, they really come from
-editorsandy978@gmail.com, and Gmail, Outlook and others trust them. With
-this connected you don't need Resend.
+**When someone emails you directly**
+Every 5 minutes the script checks your inbox. Each new conversation from a
+new person gets the same welcome email as a reply, is added to the sheet,
+and gets the Gmail label **Auto-replied**. Newsletters, receipts,
+automatic emails and ongoing conversations are skipped, and so is all
+mail that arrived before you ran `setup`.
 
-Everything is done while signed in to Google as **editorsandy978@gmail.com**.
+**The welcome email**
+
+> Dear {Name},
+>
+> Thank you for your interest in our services and for choosing to get in touch with us.
+>
+> We have received your enquiry, and we will get back to you within 24 hours.
+>
+> If you would like to share anything else in the meantime, such as references, footage links or your deadline, simply reply to this email.
+>
+> Warm regards,
+> Sandeep Ramgiri
+> Video Editor & Creative Director
+> sandeepramgiri.vercel.app
+>
+> *Note: If you can't find our reply in your inbox within 24 hours, please check your Spam or Junk folder and mark our email as "Not spam".*
 
 ---
 
-## Already set up the sheet? Update the script (2 minutes)
+## Update the script (you already have the sheet set up)
 
 1. Open your sheet, then **Extensions → Apps Script**.
 2. Click in the code, press **Ctrl + A**, then **Delete**.
 3. Open the raw [`Code.gs`](https://raw.githubusercontent.com/sandeep28428-arch/Portfolio/main/google-sheet-log/Code.gs),
-   press **Ctrl + A**, **Ctrl + C**, go back and press **Ctrl + V**.
-   Then **Ctrl + S** to save.
-4. Pick **setup** in the function menu and press **▶ Run**. Google asks for
-   permission again, this time to send email as you:
+   press **Ctrl + A**, **Ctrl + C**, go back and press **Ctrl + V**. Then
+   press **Ctrl + S** to save.
+4. Choose **setup** in the function menu and press **▶ Run**. Google asks for
+   permission again (to send email, read your inbox for the auto-reply, and
+   run every 5 minutes):
    **Review permissions → your account → Advanced → Go to … (unsafe) → Allow**.
-5. Optional: pick **testEmail** and press **▶ Run**. A sample alert arrives
-   in your inbox.
+   The log at the bottom says *"Ready. Inbox check every 5 minutes."*
+5. Optional: choose **testEmail** and press **▶ Run**. You receive a sample
+   alert (with the WhatsApp button) and a sample welcome email.
 6. Publish the new version **without changing the link**:
-   **Deploy → Manage deployments → ✏️ (Edit) → Version: New version → Deploy**.
+   **Deploy → Manage deployments → ✏️ Edit → Version: New version → Deploy**.
    Don't use "New deployment", which would create a new link.
 
-Nothing needs to change in Vercel.
+Nothing needs to change in Vercel. If `RESEND_API_KEY` is still set there,
+it is ignored while the Gmail script is connected, so you get one alert
+per enquiry, not two. You can delete it if you like.
 
 ---
 
-## First-time setup (about 5 minutes)
+## First-time setup
 
-### 1. Create the sheet and paste the script
-1. Go to **sheets.new** and name the sheet `Portfolio enquiries`.
-2. **Extensions → Apps Script**. Delete what's there, paste in the whole
-   of `Code.gs` and save.
-3. Pick **setup** and press **▶ Run**, then allow access
-   (**Advanced → Go to … (unsafe) → Allow**). "Unsafe" only means you wrote
-   the script yourself and Google hasn't reviewed it.
-   An **Enquiries** tab with column headers now exists.
-
-### 2. Publish it as a web app
-1. **Deploy → New deployment**, click the gear icon and choose **Web app**.
-2. Set **Execute as: Me** and **Who has access: Anyone**, then **Deploy**.
-3. Copy the **Web app URL** (it ends in `/exec`), not the Deployment ID.
-   Open it in a browser: it should show `"ok":true`.
-
-### 3. Connect it to the website
-1. In Vercel, go to **Settings → Environment Variables** and add
-   `SHEET_WEBHOOK_URL` with the Web app URL as its value
-   (Production + Preview).
-2. **Deployments → newest → ⋯ → Redeploy**.
-3. Check https://sandeepramgiri.vercel.app/api/contact. It shows
-   `"sheet":true` when connected.
+1. Go to **sheets.new** and name the sheet.
+2. **Extensions → Apps Script**: delete what's there, paste in the whole of
+   `Code.gs`, then save.
+3. Run **setup** and allow access, as in step 4 above.
+4. **Deploy → New deployment**, click the gear icon, choose **Web app**,
+   set **Execute as: Me** and **Who has access: Anyone**, then **Deploy**.
+5. Copy the **Web app URL** (it ends in `/exec`), not the Deployment ID.
+6. In Vercel, go to **Settings → Environment Variables** and add
+   `SHEET_WEBHOOK_URL` with that URL (Production and Preview). Then go to
+   **Deployments → newest → ⋯ → Redeploy**.
+7. Check https://sandeepramgiri.vercel.app/api/contact. It shows
+   `"route":"gmail (Google Sheet script)"` when connected.
 
 Keep the Web app URL private. It lives only in Vercel.
 
 ---
 
-## Inbox, not spam
-
-- **Your alerts** come from your own address, so they land in your inbox.
-  If you ever find one in Spam, open it and click **Not spam**.
-- **Phone pop-ups:** in the Gmail app, go to **Settings → your account →
-  Notifications → All**. Gmail may stay quiet for mail you sent to
-  yourself. If you get no pop-up after a test enquiry, add the Resend email
-  as well (`RESEND_API_KEY` in Vercel). Its alerts come from a different
-  address, so they always notify you. You would then get two alerts per
-  enquiry; set `EMAIL_ME = false` at the top of the script if you only
-  want the Resend one.
-- **Client notes and your replies** really come from Gmail's servers, so
-  they are trusted. To keep it that way, keep emails short and plain, with
-  few links and no large attachments, and ask regular clients to add
-  editorsandy978@gmail.com to their contacts.
-
 ## Settings at the top of the script
 
 | Setting | What it does |
 |---|---|
-| `EMAIL_ME` | `true` sends you each enquiry by email |
-| `EMAIL_CLIENT` | `true` sends the client a "received" note |
-| `CLIENT_SUBJECT`, `CLIENT_LINES` | the wording of the client note |
-| `CLIENT_NOTES_PER_DAY` | safety limit (default 40), so nobody can use your form to spam people |
+| `EMAIL_ME` | `true`: email each website enquiry to you |
+| `WELCOME_FORM_CLIENTS` | `true`: welcome email to people who use the form |
+| `WELCOME_EMAIL_SENDERS` | `true`: welcome reply to new people who email you directly |
+| `WELCOME_SUBJECT`, `WELCOME_LINES`, `WELCOME_NOTE` | the wording of the welcome email |
+| `WHATSAPP_WELCOME` | the message typed in by the WhatsApp button |
+| `WELCOMES_PER_DAY` | safety limit (default 40), so nobody can use your form to spam people |
+| `ONE_WELCOME_PER_HOURS` | the same person gets at most one welcome in this time (default 24) |
 
-The same address gets at most one client note every 6 hours. Free Gmail
-accounts can send about 100 emails a day through scripts.
+After changing a setting: press **Ctrl + S**, then **Deploy → Manage deployments
+→ ✏️ → New version → Deploy**.
 
-After changing any setting: **Ctrl + S**, then **Deploy → Manage
-deployments → ✏️ → New version → Deploy**.
+To stop the inbox auto-reply, run **stopInboxCheck** (the website form keeps
+working). To start it again, run **setup**.
+
+Free Gmail accounts can send about 100 emails a day through scripts.
+
+## Keeping emails out of Spam
+
+- Your alerts come from your own address, so they land in your inbox. If
+  one ever goes to Spam, open it and click **Not spam**.
+- Phone pop-ups: in the Gmail app, go to **Settings → your account →
+  Notifications → All**.
+- Welcome emails and your replies come from Gmail's own servers, so they are
+  trusted. Keep emails short and plain, with few links and no large
+  attachments, and ask regular clients to add you to their contacts.
+
+## WhatsApp
+
+The **Send WhatsApp welcome** button uses your normal WhatsApp: it is free
+and needs one tap from you. If the client typed their number without a
+country code, the alert warns you to check the number first.
+
+Sending WhatsApp messages fully automatically (no tap) is only allowed
+through Meta's WhatsApp Business API. That needs a Meta Business account, a
+separate phone number, a message template approved by Meta, and a small
+charge per message.

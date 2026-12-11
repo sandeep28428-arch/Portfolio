@@ -1,16 +1,13 @@
 // Vercel serverless function: POST /api/contact
-// Each enquiry from the portfolio's contact form goes to two places at once:
-//   1. Email to CONTACT_TO, through Resend (https://resend.com)
-//      Vercel env var: RESEND_API_KEY
-//   2. A new row in a Google Sheet, through a small Apps Script web app
-//      (see google-sheet-log/ in the repo). Vercel env var: SHEET_WEBHOOK_URL
-//      That script also emails you and the client from your own Gmail,
-//      so with it connected, Resend is optional.
-// Either one alone is enough. The browser shows "submitted" only when at
-// least one of them confirmed it received the enquiry.
-// Optional: CONTACT_TO (default below) and CONTACT_FROM (needs a domain
-// verified in Resend; without one, Resend only delivers to the email
-// address the Resend account was created with).
+// Each enquiry from the portfolio's contact form is delivered through ONE route:
+//   Main route (used whenever SHEET_WEBHOOK_URL is set):
+//     the Google Apps Script in google-sheet-log/ adds a row to the Google
+//     Sheet, emails you, and sends the client a welcome email, all from your
+//     own Gmail (editorsandy978@gmail.com).
+//   Backup route (only if SHEET_WEBHOOK_URL is NOT set):
+//     an email to CONTACT_TO through Resend (RESEND_API_KEY).
+// The browser shows "submitted" only when the route confirmed it received
+// the enquiry.
 
 const TO = process.env.CONTACT_TO || "editorsandy978@gmail.com";
 const FROM = process.env.CONTACT_FROM || "Portfolio enquiries <onboarding@resend.dev>";
@@ -21,19 +18,19 @@ const oneLine = (v) => v.replace(/[\r\n]+/g, " ");
 const esc = (v) => v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-// POST JSON with a time limit. Resolves to "ok", "refused" or "timeout".
+// POST JSON with a time limit. Resolves to { state: "ok" | "refused" | "timeout", j: reply JSON }.
 async function post(name, url, headers, body, accept) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), WAIT_MS);
   try {
     const r = await fetch(url, { method: "POST", headers, body: JSON.stringify(body), signal: ctl.signal, redirect: "follow" });
     const j = await r.json().catch(() => ({}));
-    if (accept(r, j)) return "ok";
+    if (accept(r, j)) return { state: "ok", j };
     console.error("[contact] " + name + " refused the enquiry:", r.status, j && (j.message || j.name || j.error));
-    return "refused";
+    return { state: "refused", j };
   } catch (e) {
     console.error("[contact] " + name + " did not answer:", e && e.name);
-    return e && e.name === "AbortError" ? "timeout" : "refused";
+    return { state: e && e.name === "AbortError" ? "timeout" : "refused", j: {} };
   } finally {
     clearTimeout(timer);
   }
@@ -42,17 +39,17 @@ async function post(name, url, headers, body, accept) {
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   // GET shows only whether each channel is connected (yes/no). No keys or URLs.
-  // "sheet" = Google Sheet script, which also sends the Gmail emails.
   if (req.method === "GET") {
-    return res.status(200).json({ sheet: !!process.env.SHEET_WEBHOOK_URL, resend: !!process.env.RESEND_API_KEY });
+    const sheet = !!process.env.SHEET_WEBHOOK_URL, resend = !!process.env.RESEND_API_KEY;
+    return res.status(200).json({ route: sheet ? "gmail (Google Sheet script)" : resend ? "resend" : "none", sheet, resend });
   }
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
     return res.status(405).json({ ok: false, code: "method", error: "Use POST." });
   }
 
-  const key = process.env.RESEND_API_KEY;
   const sheetUrl = process.env.SHEET_WEBHOOK_URL;
+  const key = sheetUrl ? "" : process.env.RESEND_API_KEY;   // Resend is only the backup route
   if (!key && !sheetUrl) return res.status(503).json({ ok: false, code: "not_configured", error: "Enquiry delivery is not set up yet." });
 
   let b = req.body;
@@ -107,17 +104,21 @@ module.exports = async function handler(req, res) {
     jobs.push(post("Email (Resend)", "https://api.resend.com/emails",
       { Authorization: "Bearer " + key, "Content-Type": "application/json" }, mail,
       (r) => r.ok));
-  } else jobs.push(Promise.resolve("off"));
+  } else jobs.push(Promise.resolve({ state: "off", j: {} }));
 
   if (sheetUrl) {
     // Apps Script answers through a redirect; fetch follows it and reads the JSON.
     jobs.push(post("Google Sheet", sheetUrl, { "Content-Type": "text/plain;charset=utf-8" }, d,
       (r, j) => r.ok && j && j.ok === true));
-  } else jobs.push(Promise.resolve("off"));
+  } else jobs.push(Promise.resolve({ state: "off", j: {} }));
 
-  const [email, sheet] = await Promise.all(jobs);
+  const [mailJob, sheetJob] = await Promise.all(jobs);
+  const email = mailJob.state, sheet = sheetJob.state;
   const results = { email, sheet };
-  if (email === "ok" || sheet === "ok") return res.status(200).json({ ok: true, ...results });
+  if (email === "ok" || sheet === "ok") {
+    // clientNote: the Gmail script confirmed it sent the client a welcome email.
+    return res.status(200).json({ ok: true, ...results, clientNote: sheet === "ok" && sheetJob.j.emailedClient === true });
+  }
 
   const allTimedOut = [email, sheet].every((s) => s === "timeout" || s === "off");
   return res.status(allTimedOut ? 504 : 502).json({
