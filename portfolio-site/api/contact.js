@@ -41,7 +41,23 @@ module.exports = async function handler(req, res) {
   // GET shows only whether each channel is connected (yes/no). No keys or URLs.
   if (req.method === "GET") {
     const sheet = !!process.env.SHEET_WEBHOOK_URL, resend = !!process.env.RESEND_API_KEY;
-    return res.status(200).json({ route: sheet ? "gmail (Google Sheet script)" : resend ? "resend" : "none", sheet, resend });
+    const out = { route: sheet ? "gmail (Google Sheet script)" : resend ? "resend" : "none", sheet, resend };
+    if (sheet) {
+      // Ask the script which version is deployed (its doGet). No URL or key is shown.
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 6000);
+      try {
+        const r = await fetch(process.env.SHEET_WEBHOOK_URL, { signal: ctl.signal, redirect: "follow" });
+        const j = await r.json().catch(() => ({}));
+        out.script = j.ok ? (j.version || "an older version: publish the latest script as a New version") : "not answering";
+        if (typeof j.emailsLeftToday === "number") out.emailsLeftToday = j.emailsLeftToday;
+      } catch (e) {
+        out.script = "not answering";
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    return res.status(200).json(out);
   }
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");

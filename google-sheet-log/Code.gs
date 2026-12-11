@@ -18,6 +18,8 @@
  * Setup and updates: see SETUP.md next to this file.
  */
 
+var SCRIPT_VERSION = "2026-12-11 v5";   // shown on the website's status check, to confirm the latest version is deployed
+
 /* ---- Settings you can change ------------------------------------------ */
 
 var MY_EMAIL = "editorsandy978@gmail.com";
@@ -25,7 +27,8 @@ var MY_NAME = "Sandeep Ramgiri";
 var MY_TITLE = "Video Editor & Creative Director";
 var SITE = "https://sandeepramgiri.vercel.app";
 
-var EMAIL_ME = true;             // email each website enquiry to MY_EMAIL
+var EMAIL_ME = true;             // email each website enquiry to MY_EMAIL (same details as the sheet row)
+var ALERT_LABEL = "Portfolio enquiries"; // Gmail label put on every enquiry alert
 var WELCOME_FORM_CLIENTS = true; // welcome email to people who use the website form
 var WELCOME_EMAIL_SENDERS = true;// welcome reply to new people who email you directly
 
@@ -81,6 +84,7 @@ function doPost(e) {
     d = JSON.parse((e && e.postData && e.postData.contents) || "{}");
     if (!d.company || !d.phone) return reply_({ ok: false, error: "missing fields" });
     d.source = "Website form";
+    d.received = new Date();
     row = addRow_(d);
   } catch (err) {
     return reply_({ ok: false, error: String(err) });
@@ -97,7 +101,7 @@ function doPost(e) {
 
 /* Opening the web app URL in a browser shows this, to check it is live. */
 function doGet() {
-  return reply_({ ok: true, info: "Portfolio enquiry log is running.", emailsLeftToday: MailApp.getRemainingDailyQuota() });
+  return reply_({ ok: true, info: "Portfolio enquiry log is running.", version: SCRIPT_VERSION, emailsLeftToday: MailApp.getRemainingDailyQuota() });
 }
 
 /* ---- Run these from the editor ---------------------------------------- */
@@ -112,7 +116,8 @@ function setup() {
   var has = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === "checkInbox"; });
   if (!has) ScriptApp.newTrigger("checkInbox").timeBased().everyMinutes(5).create();
   label_();
-  Logger.log("Ready. Inbox check every 5 minutes. Emails left today: " + MailApp.getRemainingDailyQuota());
+  if (!GmailApp.getUserLabelByName(ALERT_LABEL)) GmailApp.createLabel(ALERT_LABEL);
+  Logger.log("Ready (" + SCRIPT_VERSION + "). Inbox check every 5 minutes. Emails left today: " + MailApp.getRemainingDailyQuota());
 }
 
 /* Sends you a sample enquiry alert and a sample welcome email. */
@@ -133,6 +138,7 @@ function stopInboxCheck() {
 /* ---- Inbox: welcome reply for people who email you directly ----------- */
 
 function checkInbox() {
+  try { keepAlertsInInbox_(); } catch (err) { console.error("Alert labelling: " + err); }
   if (!WELCOME_EMAIL_SENDERS) return;
   var props = PropertiesService.getScriptProperties();
   var since = props.getProperty("autoReplySince");
@@ -170,6 +176,14 @@ function checkInbox() {
   } finally {
     cache.remove("checking");
   }
+}
+
+/* Enquiry alerts you sent yourself: make sure they sit in the Inbox,
+   marked Important, with the "Portfolio enquiries" label. */
+function keepAlertsInInbox_() {
+  var label = GmailApp.getUserLabelByName(ALERT_LABEL) || GmailApp.createLabel(ALERT_LABEL);
+  var threads = GmailApp.search('from:me to:' + MY_EMAIL + ' subject:"New project enquiry" -label:"' + ALERT_LABEL + '" newer_than:3d', 0, 20);
+  threads.forEach(function (t) { t.addLabel(label); t.markImportant(); t.moveToInbox(); });
 }
 
 /* ---- Emails ------------------------------------------------------------ */
@@ -230,31 +244,34 @@ function emailMe_(d, row) {
       '<p style="margin:0;color:#5d6075;font-size:13px">Opens WhatsApp with the welcome message typed in. Just press Send.' +
       (hasCode ? "" : " <b>The number was entered without a country code (no +), so check it in WhatsApp before sending.</b>") + "</p>"
     : "";
-  var rows = [
-    ["Name / company", esc_(d.company)],
-    ["Phone / WhatsApp", esc_(d.phone) + (buttons
-      ? ' &nbsp;<a href="https://wa.me/' + digits + '">Chat</a> · <a href="tel:+' + digits + '">Call</a>' : "")],
-    ["Email", d.email ? '<a href="mailto:' + esc_(d.email) + '">' + esc_(d.email) + "</a>" : "-"],
-    ["Country", esc_(d.country) || "-"],
-    ["Budget", esc_(d.budget) || "-"],
-    ["Time zone", esc_(d.timezone) || "-"]
-  ];
+  // Same fields, same order and same names as the sheet's columns.
+  var when = Utilities.formatDate(d.received || new Date(), Session.getScriptTimeZone(), "dd MMM yyyy, hh:mm a");
+  var fields = COLUMNS.map(function (c, i) {
+    var v = i === 0 ? when : c[0] === "Status" ? "New" : String(d[c[1]] == null ? "" : d[c[1]]);
+    return [c[0], v || "-"];
+  });
+  var rows = fields.map(function (f) {
+    var k = f[0], v = f[1], h = esc_(v);
+    if (k === "Email" && v !== "-") h = '<a href="mailto:' + esc_(v) + '">' + h + "</a>";
+    if (k === "Phone / WhatsApp" && buttons) h += ' &nbsp;<a href="https://wa.me/' + digits + '">Chat</a> · <a href="tel:+' + digits + '">Call</a>';
+    if (k === "Page" && /^https?:\/\//.test(v)) h = '<a href="' + esc_(v) + '">' + h + "</a>";
+    if (k === "Project") h = '<span style="white-space:pre-wrap;font-weight:normal">' + h + "</span>";
+    return [k, h];
+  });
   var html =
     '<div style="font:15px/1.55 Arial,sans-serif;color:#12131c">' +
     '<h2 style="margin:0 0 12px;font-size:19px">New project enquiry</h2>' +
     '<table cellpadding="6" style="border-collapse:collapse">' +
-    rows.map(function (r) { return '<tr><td style="color:#5d6075;padding-right:16px;vertical-align:top">' + r[0] + "</td><td><b>" + r[1] + "</b></td></tr>"; }).join("") +
+    rows.map(function (r) { return '<tr><td style="color:#5d6075;padding:7px 16px 7px 0;vertical-align:top;white-space:nowrap;border-bottom:1px solid #ececf2">' + r[0] + '</td><td style="padding:7px 0;border-bottom:1px solid #ececf2;vertical-align:top"><b>' + r[1] + "</b></td></tr>"; }).join("") +
     "</table>" + waButton +
-    '<h3 style="margin:18px 0 6px;font-size:16px">Project</h3>' +
-    '<p style="white-space:pre-wrap;margin:0">' + esc_(d.requirement) + "</p>" +
     '<p style="margin:18px 0 0;color:#5d6075">' +
-    (d.email ? "Press Reply to answer " + esc_(d.email) + " directly. " : "No email address was given, so please contact them by phone or WhatsApp. ") +
-    (row ? '<a href="' + SpreadsheetApp.getActiveSpreadsheet().getUrl() + '">Open the enquiry sheet</a> (row ' + row + ")." : "") +
+    (d.email ? "Press Reply to answer " + esc_(d.email) + " directly. " : "No email address was given, so please contact them by phone. ") +
+    (row ? 'This enquiry is row ' + row + ' in your <a href="' + SpreadsheetApp.getActiveSpreadsheet().getUrl() + '">enquiry sheet</a>.' : "") +
     "</p></div>";
   var text =
     "New project enquiry\n\n" +
-    "Name / company: " + d.company + "\nPhone / WhatsApp: " + d.phone + "\nEmail: " + (d.email || "-") +
-    "\nCountry: " + (d.country || "-") + "\nBudget: " + (d.budget || "-") + "\n\nProject:\n" + d.requirement +
+    fields.map(function (f) { return f[0] + ": " + f[1]; }).join("\n") +
+    (row ? "\n\nSheet row: " + row : "") +
     (buttons ? "\n\nSend WhatsApp welcome: " + waLink : "");
   var opts = { htmlBody: html, name: "Portfolio enquiry" };
   if (validEmail_(d.email)) opts.replyTo = d.email;
@@ -269,7 +286,7 @@ function addRow_(d) {
   try {
     var sheet = sheet_();
     sheet.appendRow(COLUMNS.map(function (c, i) {
-      if (i === 0) return new Date();
+      if (i === 0) return d.received || new Date();
       if (c[0] === "Status") return "New";
       return asText_(d[c[1]]);
     }));
