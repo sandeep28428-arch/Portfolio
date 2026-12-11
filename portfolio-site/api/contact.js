@@ -39,6 +39,10 @@ async function post(name, url, headers, body, accept) {
 
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
+  // GET shows only whether each channel is connected (yes/no). No keys or URLs.
+  if (req.method === "GET") {
+    return res.status(200).json({ email: !!process.env.RESEND_API_KEY, sheet: !!process.env.SHEET_WEBHOOK_URL });
+  }
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
     return res.status(405).json({ ok: false, code: "method", error: "Use POST." });
