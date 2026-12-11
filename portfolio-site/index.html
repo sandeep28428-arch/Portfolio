@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -10,11 +10,19 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- One family, three weights (400 body, 600 headings/buttons, 800 hero + major statements).
      Newsreader Italic is an accent only. -->
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Newsreader:ital,wght@1,400&display=swap" rel="stylesheet">
-<script>
-  /* Restore a saved theme before first paint (avoids a light/dark flash). */
-  try { var t0 = localStorage.getItem("theme"); if (t0 === "light" || t0 === "dark") document.documentElement.setAttribute("data-theme", t0); } catch (e) {}
-</script>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Newsreader:ital,wght@1,400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Newsreader:ital,wght@1,400&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Newsreader:ital,wght@1,400&display=swap"></noscript>
+<!-- Early connections for the video players, thumbnails and the work list -->
+<link rel="preconnect" href="https://player.vimeo.com">
+<link rel="preconnect" href="https://f.vimeocdn.com">
+<link rel="preconnect" href="https://i.vimeocdn.com">
+<link rel="dns-prefetch" href="https://vod-adaptive-ak.vimeocdn.com">
+<link rel="dns-prefetch" href="https://vimeo.com">
+<link rel="dns-prefetch" href="https://docs.google.com">
+<link rel="dns-prefetch" href="https://vumbnail.com">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0f1118">
 <style>
 /* =====================================================================
    1. DESIGN TOKENS
@@ -44,6 +52,7 @@
   }
 }
 :root[data-theme="dark"] {
+  color-scheme: dark;
   --bg: #0f1118; --fg: #eef0f7; --mut: #9094a8; --line: rgba(238,240,247,.16);
   --card: #181b26; --acc: #9a86ff; --accfg: #0f1118; --err: #ff8193; --ok: #63d394;
 }
@@ -84,9 +93,6 @@ nav.site .wrap { display: flex; align-items: center; justify-content: space-betw
 .navcta { padding: 10px 20px !important; font-size: var(--fs-nav); }
 .icon-btn { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; flex: none; }
 .icon-btn svg { width: 20px; height: 20px; }
-#th .i-sun { display: none; }
-#th.is-dark .i-sun { display: block; }
-#th.is-dark .i-moon { display: none; }
 .menu-btn { display: none; }
 .menu-btn .b1, .menu-btn .b2, .menu-btn .b3 { transition: transform .3s, opacity .2s; transform-origin: 12px 12px; }
 .menu-btn[aria-expanded="true"] .b1 { transform: translateY(6px) rotate(45deg); }
@@ -461,7 +467,12 @@ h2 { margin: 0 0 clamp(18px, 3vw, 32px); font-size: var(--fs-h2); line-height: .
    12. FOOTER, BACKGROUND, VIDEO MODAL, EDIT PANEL
    ===================================================================== */
 footer { border-top: 1px solid var(--line); padding: 22px 0 80px; color: var(--mut); }
-footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+footer .wrap { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+footer .social { display: flex; gap: 10px; margin-left: auto; }
+footer .social a { width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 50%; color: var(--fg); transition: color .2s, border-color .2s, background-color .2s; }
+footer .social a:hover { color: var(--acc); border-color: var(--acc); }
+footer .social a:focus-visible { outline: 2px solid var(--acc); outline-offset: 3px; }
+footer .social svg { width: 20px; height: 20px; }
 #arc { position: fixed; inset: 0; z-index: -2; overflow: hidden; isolation: isolate; background: #030304; pointer-events: none; perspective: 1100px; }
 #arc.light { background: #f3f6f1; }
 #arc > canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; will-change: transform; }
@@ -481,6 +492,12 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
 .vf { width: min(960px, 92vw); aspect-ratio: 16/9; background: #000; border-radius: 12px; overflow: hidden; }
 .vf.v { aspect-ratio: 9/16; width: auto; height: min(70vh, 760px); }
 .vf iframe, .vf video { width: 100%; height: 100%; border: 0; display: block; }
+.vf { position: relative; background: #000 center / cover no-repeat; }
+.vf.loading iframe { opacity: 0; }
+.vf iframe { transition: opacity .25s; }
+.vf.loading::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; border: 3px solid rgba(255,255,255,.3); border-top-color: #fff; animation: vspin .8s linear infinite; }
+@keyframes vspin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .vf.loading::after { animation-duration: 2.4s; } }
 
 #edb { position: fixed; right: 18px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 70; background: var(--fg); color: var(--bg); border-color: var(--fg); min-height: 44px; display: none; }
 body.edit #edb { display: block; }
@@ -573,10 +590,6 @@ body.edit #edb { display: block; }
     </ul>
     <div class="navr">
       <a class="cta navcta" href="#contact">Start a project</a>
-      <button id="th" class="icon-btn" type="button" aria-label="Switch to dark theme">
-        <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
-        <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      </button>
       <button id="menu-btn" class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="mnav" aria-label="Open menu">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path class="b1" d="M4 6h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="b2" d="M4 12h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="b3" d="M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
@@ -876,7 +889,10 @@ body.edit #edb { display: block; }
 <footer>
   <div class="wrap">
     <span>© 2026 Sandeep Ramgiri. All rights reserved.</span>
-    <a href="https://www.instagram.com/sandysync/" target="_blank" rel="noopener">Instagram @sandysync</a>
+    <div class="social">
+      <a href="https://www.linkedin.com/in/sandeepr987" target="_blank" rel="noopener" aria-label="LinkedIn (sandeepr987)" title="LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM3 9.5h4V21H3zm6.5 0h3.8v1.6h.05c.53-1 1.83-2.05 3.77-2.05 4.03 0 4.78 2.65 4.78 6.1V21h-4v-5.1c0-1.22-.02-2.78-1.7-2.78-1.7 0-1.96 1.33-1.96 2.7V21h-4z"/></svg></a>
+      <a href="https://www.instagram.com/sandysync/" target="_blank" rel="noopener" aria-label="Instagram (@sandysync)" title="Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.4" cy="6.6" r="1.3" fill="currentColor"/></svg></a>
+    </div>
   </div>
 </footer>
 
@@ -886,7 +902,7 @@ body.edit #edb { display: block; }
    "Download updated site" can rebuild the file when it cannot re-fetch
    it (for example when opened from file://).
    --------------------------------------------------------------------- */
-var PAGE_SNAPSHOT = "<!DOCTYPE html>\n" + document.documentElement.outerHTML.replace(/^<html[^>]*>/i, '<html lang="en">');
+var PAGE_SNAPSHOT = "<!DOCTYPE html>\n" + document.documentElement.outerHTML.replace(/^<html[^>]*>/i, '<html lang="en" data-theme="dark">');
 document.documentElement.classList.add("js");
 
 (function () {
@@ -972,8 +988,29 @@ function readLocal() {
 var LOCAL = readLocal();
 var SHEET_WORK = null;     /* rows from the sheet once loaded */
 var SHEET_STATE = SHEET_ENABLED ? "loading" : "off"; /* loading | ok | empty | failed | off */
-var WORK = LOCAL ? LOCAL : pinFirst(clone(DEFAULT_WORK));
-var SOURCE = LOCAL ? "local" : "embedded";
+/* Cache of the last Google Sheet and Vimeo details (titles, thumbnails,
+   orientation), so a returning visitor sees the full list instantly. */
+var CACHE_KEY = "sandeepCache.v1";
+var CACHE = (function () { try { var c = JSON.parse(localStorage.getItem(CACHE_KEY) || "null"); return c && typeof c === "object" ? c : {}; } catch (e) { return {}; } })();
+if (!CACHE.meta || typeof CACHE.meta !== "object") CACHE.meta = {};
+function saveCache() { try { localStorage.setItem(CACHE_KEY, JSON.stringify(CACHE)); } catch (e) {} }
+function withMeta(list) {
+  list.forEach(function (w) {
+    var id = vimeoId(w.l), m = id && CACHE.meta[id];
+    if (!m) return;
+    if (!w.ct && m.t) w.t = m.t;
+    if (m.img) w.img = m.img;
+    if (m.v === 0 || m.v === 1) w.v = m.v;
+  });
+  return list;
+}
+var CACHED = !LOCAL && SHEET_ENABLED && typeof CACHE.sheet === "string" ? parseSheet(CACHE.sheet) : null;
+if (CACHED && !CACHED.list.length) CACHED = null;
+if (CACHED) { SHEET_WORK = CACHED.list; if (CACHED.intro) INTRO = CACHED.intro; }
+var WORK = LOCAL ? LOCAL : withMeta(pinFirst(clone(CACHED ? CACHED.list : DEFAULT_WORK)));
+var SOURCE = LOCAL ? "local" : CACHED ? "sheet" : "embedded";
+var PENDING_RENDER = false;
+function softRender() { if (window.__vmOpen && window.__vmOpen()) { PENDING_RENDER = true; return; } render(); }
 
 /* ---------------------------------------------------------------------
    3. Embeds (YouTube, Vimeo, Drive, Instagram, mp4)
@@ -1109,6 +1146,7 @@ function render() {
    focus returns to the card that opened it)
    --------------------------------------------------------------------- */
 var vm = $("vm"), vf = $("vf"), playlist = [], vIndex = 0, opener = null;
+window.__vmOpen = function () { return !vm.hidden; };
 function setInert(on) {
   ["top", "edb"].forEach(function (id) { var el = $(id); if (el) el.inert = on; });
   document.querySelector("nav.site").inert = on;
@@ -1123,6 +1161,7 @@ function showVideo(i) {
   $("vt").textContent = w.t || "Untitled";
   $("vk").textContent = (w.k || "Other") + "  ·  " + (i + 1) + " of " + playlist.length;
   vf.className = "vf" + (vertical ? " v" : "");
+  vf.style.backgroundImage = "";
   vf.innerHTML = "";
   if (em.t === "v") {
     var v = document.createElement("video");
@@ -1130,6 +1169,10 @@ function showVideo(i) {
     vf.appendChild(v);
   } else {
     var f = document.createElement("iframe");
+    vf.style.backgroundImage = w.img ? "url(" + JSON.stringify(String(w.img)) + ")" : "";
+    vf.classList.add("loading");
+    f.addEventListener("load", function () { vf.classList.remove("loading"); });
+    setTimeout(function () { vf.classList.remove("loading"); }, 6000);
     f.src = em.s; f.title = w.t || "Video"; f.allow = "autoplay; fullscreen; picture-in-picture"; f.allowFullscreen = true;
     vf.appendChild(f);
   }
@@ -1154,6 +1197,7 @@ function closeVideo() {
   if (vm.hidden) return;
   vm.hidden = true;
   vf.innerHTML = "";
+  if (PENDING_RENDER) { PENDING_RENDER = false; render(); }
   document.body.style.overflow = "";
   setInert(false);
   if (window.ARC_CTRL) ARC_CTRL.resume("modal");
@@ -1167,6 +1211,27 @@ function closeVideo() {
     if (!w || !embedFor(w)) return;
     e.preventDefault();
     openVideo(card);
+  });
+});
+/* Warm-up: the first time a visitor points at, touches or tabs to a card,
+   load that video's player invisibly (no autoplay) so the player's code is
+   already cached when they click. Done once, removed after 20 s. */
+var WARMED = false;
+function warmPlayer(card) {
+  if (WARMED || !card) return;
+  var w = WORK[+card.dataset.i], em = w && embedFor(w);
+  if (!em || em.t !== "f" || !/player\.vimeo\.com/.test(em.s)) return;
+  WARMED = true;
+  var f = document.createElement("iframe");
+  f.src = em.s.replace("autoplay=1", "autoplay=0&muted=1");
+  f.setAttribute("aria-hidden", "true"); f.tabIndex = -1; f.title = "";
+  f.style.cssText = "position:fixed;left:-9999px;top:0;width:320px;height:180px;opacity:0;pointer-events:none;border:0";
+  document.body.appendChild(f);
+  setTimeout(function () { f.remove(); }, 20000);
+}
+[G.short.grid, G.long.grid, G.tour.grid].forEach(function (grid) {
+  ["pointerover", "touchstart", "focusin"].forEach(function (ev) {
+    grid.addEventListener(ev, function (e) { warmPlayer(e.target.closest && e.target.closest(".card")); }, { passive: true });
   });
 });
 $("vx").onclick = closeVideo;
@@ -1330,7 +1395,7 @@ ed.addEventListener("keydown", function (e) { if (e.key === "Escape") closeEd();
    7. Contact form: inline validation and honest status messages
    --------------------------------------------------------------------- */
 var SHEET_URL = "";                         /* optional Apps Script endpoint; empty = not used */
-var FORM_TO = "sunny35978@gmail.com";       /* FormSubmit inbox. NOTE: differs from CONTACT below */
+var FORM_API = "/api/contact";             /* Vercel function (api/contact.js) that emails CONTACT */
 var CONTACT = "editorsandy978@gmail.com";   /* used by "Email me directly" and the mailto fallback */
 var fm = $("enquiry"), fs = $("fs"), touched = {};
 var FIELDS = {
@@ -1384,19 +1449,21 @@ function emailFallback(d) {
     location.href = mailtoHref(d);
   } };
 }
-function sendFormSubmit(d) {
-  var data = { _subject: "New enquiry from " + d.company, _template: "table", _captcha: "false",
-    "Name / company": d.company, Email: d.email || "-", Phone: d.phone || "-", Requirement: d.requirement, Budget: d.budget || "-", Country: d.country, "Time zone": d.timezone };
-  if (d.email) data.email = d.email; /* FormSubmit uses this as reply-to */
-  return fetch("https://formsubmit.co/ajax/" + FORM_TO, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(data) })
-    .then(function (r) { return r.json().catch(function () { return { success: r.ok ? "unknown" : "false", message: "HTTP " + r.status }; }); })
-    .then(function (j) {
-      if (String(j.success) === "true") return "confirmed";
-      var e = new Error(j.message || "Not accepted");
-      e.activation = /activat/i.test(j.message || "");
-      e.rejected = true; /* the service answered, but did not accept it */
-      throw e;
-    });
+function sendApi(d) {
+  var ctl = window.AbortController ? new AbortController() : null;
+  var timer = ctl ? setTimeout(function () { ctl.abort(); }, 12000) : 0;
+  var body = { company: d.company, email: d.email, phone: d.phone, country: d.country, requirement: d.requirement, budget: d.budget, timezone: d.timezone, page: d.page, _honey: d._honey || "" };
+  return fetch(FORM_API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctl ? ctl.signal : undefined })
+    .then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        clearTimeout(timer);
+        if (r.ok && j.ok) return "confirmed";
+        var e = new Error(j.error || "HTTP " + r.status);
+        e.rejected = r.status !== 504;     /* the server answered, but no email went out */
+        e.setup = j.code === "not_configured";
+        throw e;
+      });
+    }, function (err) { clearTimeout(timer); throw err; });
 }
 fm.addEventListener("submit", function (e) {
   e.preventDefault();
@@ -1417,17 +1484,17 @@ fm.addEventListener("submit", function (e) {
   status("", ["Sending your details…"]);
   var job = SHEET_URL
     ? fetch(SHEET_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(d) }).then(function () { return "unconfirmed"; })
-    : sendFormSubmit(d);
+    : sendApi(d);
   job.then(function (result) {
     fm.reset(); touched = {};
     if (result === "confirmed") status("ok", ["Thanks, your enquiry was submitted.", "Sandeep will reply to the email or phone number you gave."]);
     else status("ok", ["Your details were sent, but this page can’t confirm they arrived.", "If you don’t hear back, email <a href=\"mailto:" + CONTACT + "\"><u>" + CONTACT + "</u></a>."]);
   }).catch(function (err) {
-    if (err && err.activation) {
-      console.warn("[contact form] FormSubmit has not been activated for " + FORM_TO + ". Open the activation email FormSubmit sent to that inbox.");
-      status("bad", ["Sorry, the form isn’t active yet, so your message was not delivered.", "Your details are still in the form. You can send them by email instead."], [emailFallback(d)]);
+    if (err && err.setup) {
+      console.warn("[contact form] Email sending is not set up: add RESEND_API_KEY in Vercel (see the launch guide).");
+      status("bad", ["Sorry, the form isn’t connected yet, so your message was not delivered.", "Your details are still in the form. You can send them by email instead."], [emailFallback(d)]);
     } else {
-      status("bad", [err && err.rejected ? "The form service didn’t accept your enquiry, so it was not delivered." : "Your enquiry could not be sent (connection problem). Nothing was delivered.", "Your details are still in the form."],
+      status("bad", [err && err.rejected ? "The email service didn’t accept your enquiry, so it was not delivered." : (err && err.name === "AbortError" ? "Sending took too long, so it was stopped. Nothing was delivered." : "Your enquiry could not be sent (connection problem). Nothing was delivered."), "Your details are still in the form."],
         [{ label: "Try again", run: function () { fm.requestSubmit ? fm.requestSubmit() : fm.dispatchEvent(new Event("submit", { cancelable: true })); } }, emailFallback(d)]);
     }
   }).then(function () { btn.disabled = false; btn.textContent = "Send project details"; });
@@ -1472,9 +1539,18 @@ function introVideo(url) {
 addEventListener("resize", ivSize);
 ivw.addEventListener("click", function () { if (!ivw.classList.contains("on")) ivRun(); });
 ivw.addEventListener("keydown", function (e) { if ((e.key === "Enter" || e.key === " ") && !ivw.classList.contains("on")) { e.preventDefault(); ivRun(); } });
+/* The muted intro starts once the rest of the page has loaded (or after
+   2.5 s at most), so it never competes with the first paint. */
+var ivVisible = false, ivReady = document.readyState === "complete";
+function ivMaybe() { if (ivReady && ivVisible && !REDUCED && !ivw.classList.contains("on")) ivRun(); }
+function ivGo() { if (ivReady) return; ivReady = true; ivMaybe(); }
+if (!ivReady) {
+  addEventListener("load", function () { (window.requestIdleCallback ? function (f) { requestIdleCallback(f, { timeout: 800 }); } : function (f) { setTimeout(f, 150); })(ivGo); });
+  setTimeout(ivGo, 2500);
+}
 new IntersectionObserver(function (en) {
-  if (en[0].isIntersecting) { if (!REDUCED && !ivw.classList.contains("on")) ivRun(); }
-  else ivStop();
+  ivVisible = en[0].isIntersecting;
+  if (ivVisible) ivMaybe(); else ivStop();
 }, { threshold: .35 }).observe(ivw);
 introVideo(INTRO);
 
@@ -1516,29 +1592,39 @@ function parseSheet(text) {
   return { list: list, intro: intro };
 }
 function enrich() {
+  var before = JSON.stringify(WORK), now = Date.now();
+  withMeta(WORK);
+  WORK.forEach(function (w) { var id = vimeoId(w.l); if (id && !w.img) w.img = "https://vumbnail.com/" + id + ".jpg"; });
   Promise.all(WORK.map(function (w) {
-    var id = vimeoId(w.l);
-    if (!id) return null;
-    w.img = w.img || "https://vumbnail.com/" + id + ".jpg";
+    var id = vimeoId(w.l), m = id && CACHE.meta[id];
+    if (!id || (m && now - (m.at || 0) < 3 * 864e5)) return null; /* fresh enough: no request */
     return fetch("https://vimeo.com/api/oembed.json?url=" + encodeURIComponent("https://vimeo.com/" + id) + "&width=720")
       .then(function (r) { return r.json(); })
       .then(function (j) {
-        if (!w.ct && j.title && !/^untitled/i.test(j.title)) w.t = j.title.replace(/\.(mp4|mov|m4v)$/i, "").trim();
-        if (j.thumbnail_url) w.img = j.thumbnail_url;
-        if (j.height && j.width) w.v = j.height > j.width ? 1 : 0;
+        var nm = { at: now, t: j.title && !/^untitled/i.test(j.title) ? j.title.replace(/\.(mp4|mov|m4v)$/i, "").trim() : "", img: j.thumbnail_url || "", v: j.height && j.width ? (j.height > j.width ? 1 : 0) : null };
+        CACHE.meta[id] = nm;
+        if (!w.ct && nm.t) w.t = nm.t;
+        if (nm.v === 0 || nm.v === 1) w.v = nm.v;
+        /* The thumbnail already on screen stays (no second download);
+           the Vimeo one is used from the next visit. */
       }).catch(function () {});
-  })).then(render);
+  })).then(function () {
+    saveCache();
+    if (JSON.stringify(WORK) !== before) softRender();
+  });
 }
 render();
 if (SHEET_ENABLED) {
   fetch("https://docs.google.com/spreadsheets/d/" + SHEET_ID + "/gviz/tq?tqx=out:csv")
     .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
     .then(function (text) {
+      var same = CACHED && CACHE.sheet === text;
+      CACHE.sheet = text; saveCache();
       var s = parseSheet(text);
       SHEET_WORK = s.list;
       SHEET_STATE = s.list.length ? "ok" : "empty";
       if (s.intro) introVideo(s.intro);
-      if (!LOCAL && s.list.length) { WORK = pinFirst(clone(s.list)); SOURCE = "sheet"; render(); }
+      if (!LOCAL && s.list.length && !same) { WORK = withMeta(pinFirst(clone(s.list))); SOURCE = "sheet"; softRender(); }
       sourceNote(); enrich();
     })
     .catch(function () { SHEET_STATE = "failed"; sourceNote(); enrich(); });
@@ -1759,18 +1845,8 @@ if (!REDUCED && FINE) {
   mag.addEventListener("pointerleave", function () { mag.style.transform = ""; });
 }
 
-/* Theme toggle (remembered in this browser) */
-var thBtn = $("th");
-function isDark() { var t = document.documentElement.dataset.theme; return t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; }
-function syncTheme() { var d = isDark(); thBtn.classList.toggle("is-dark", d); thBtn.setAttribute("aria-label", d ? "Switch to light theme" : "Switch to dark theme"); }
-thBtn.onclick = function () {
-  var next = isDark() ? "light" : "dark";
-  document.documentElement.dataset.theme = next;
-  try { localStorage.setItem("theme", next); } catch (e) {}
-  syncTheme();
-};
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change", syncTheme);
-syncTheme();
+/* Dark theme only (the light theme and its switch were removed). */
+try { localStorage.removeItem("theme"); } catch (e) {}
 
 /* Mobile menu: button toggles, Escape / outside click / link click
    close it, Tab stays inside while open, focus returns to the button */
